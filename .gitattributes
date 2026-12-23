@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Scripts Windows : conservés tels quels (CRLF, et BOM pour PowerShell).
+*.ps1 -text
+*.cmd -text
+
+*.ico binary

@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    name: Archives Linux et Windows
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vérifier les numéros de version
+        run: |
+          for system in linux windows; do
+            if ! grep -qxF "__version__ = \"${GITHUB_REF_NAME#v}\"" "$system/backend/localmcp/__init__.py"; then
+              echo "::error::La version de $system ne correspond pas à $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+      - name: Créer les archives
+        run: |
+          name="localmcp-connector-$GITHUB_REF_NAME"
+          mkdir out
+          git archive --format=tar.gz --prefix="$name-linux/" -o "out/$name-linux-x86_64.tar.gz" HEAD:linux
+          git archive --format=zip --prefix="$name-windows/" -o "out/$name-windows-x64.zip" HEAD:windows
+          cd out && sha256sum -- * > SHA256SUMS.txt
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --generate-notes --title "LocalMCP Connector $GITHUB_REF_NAME"

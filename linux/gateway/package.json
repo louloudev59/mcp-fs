@@ -1,0 +1,10 @@
+{
+  "name": "localmcp-gateway",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Passerelle STDIO vers HTTP utilisée par LocalMCP Connector",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "supergateway": "4.5.0"
+  }
+}

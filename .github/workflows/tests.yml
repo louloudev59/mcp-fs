@@ -1,0 +1,80 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: linux
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Paquets système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-secret-1 libnotify-bin
+      - name: Dépendances
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages backend/.venv
+          backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
+          npm ci --prefix gateway
+          npm ci --prefix frontend
+      - name: Interface
+        run: npm run build --prefix frontend
+      - name: Tests
+        working-directory: linux/backend
+        run: .venv/bin/python -m pytest -q
+      - name: Script d'installation
+        env:
+          LOCALMCP_FILES_ONLY: "1"
+        run: |
+          export PATH="$(dirname "$(command -v node)"):/usr/bin:/bin"
+          ./install.sh < /dev/null
+          test -x "$HOME/.local/bin/localmcp-connector"
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+        working-directory: windows
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Dépendances Python
+        run: python -m pip install -r backend\requirements-dev.txt
+      - name: Dépendances de la passerelle
+        run: npm ci --prefix gateway
+      - name: Dépendances de l'interface
+        run: npm ci --prefix frontend
+      - name: Interface
+        run: npm run build --prefix frontend
+      - name: Tests
+        working-directory: windows/backend
+        run: python -m pytest -q
+      - name: Script d'installation
+        run: |
+          .\install.ps1 -FilesOnly
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\localmcp-connector\backend\start.pyw")) { throw 'Application absente' }
